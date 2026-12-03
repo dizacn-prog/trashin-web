@@ -1,0 +1,40 @@
+services:
+  web:
+    build: .
+    container_name: trashin-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"          # open http://localhost:8080
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-trashin}
+      DB_USER: ${DB_USER:-trashin}
+      DB_PASS: ${DB_PASS:?set DB_PASS in .env}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Manila}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11
+    container_name: trashin-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-trashin}
+      MARIADB_USER: ${DB_USER:-trashin}
+      MARIADB_PASSWORD: ${DB_PASS:?set DB_PASS in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - dbdata:/var/lib/mysql
+      # schema is imported automatically the first time the volume is created
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # not published to the host: only the web container can reach it
+
+volumes:
+  dbdata:
